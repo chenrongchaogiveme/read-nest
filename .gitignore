@@ -1,0 +1,43 @@
+# 1. 操作系统与编辑器缓存
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+__pycache__/
+*.py[cod]
+
+# 2. 避免大体积电子书及测试数据误提交进 Git
+*.epub
+*.pdf
+*.mobi
+*.azw3
+*.docx
+assets/books/
+
+# 3. 避免将 Claude CLI 本地规则与缓存上传到 GitHub
+CLAUDE.md
+.claudeignore
+.claude/
+
+# 忽略文件
+app copy1-1.js
+
+# 5. 发布打包产物
+dist/
+
+# 6. 内部开发、测试与交接文件：保留本地，不进入公开历史
+AGENTS.md
+SPEC.md
+AI_HANDOFF.md
+BACKLOG.md
+ROADMAP.md
+handoff.config.json
+watch_handoff.py
+docs/
+handoff/
+scripts/
+js/testing/
+__audit*
+__dispatch*
+.github/workflows/release.yml

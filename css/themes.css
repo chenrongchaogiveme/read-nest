@@ -1,0 +1,349 @@
+/**
+ * @module css/themes
+ * @description 视觉设计 Token 层：书架端与阅读器端色彩系统彻底解耦。
+ *
+ * 设计思想：
+ *   1. 书架端（.theme-shelf-*）提供「曜石墨夜 / 极简白」两套底色，变量统一使用 --shelf-* 前缀，
+ *      并派生 Rim 微光描边、封面展台阴影与亚克力封套等语义 Token；
+ *   2. 阅读器端（[data-reader-theme]）提供 4 套降沉微暖纸质主题，变量统一使用 --reader-* 前缀；
+ *   3. 两套前缀互不引用，用户在书架切换深浅色不会影响阅读器纸色，反之亦然；
+ *   4. 划线高亮色挂在 :root，与主题无关，在所有纸色下均可复用。
+ *
+ * 关联模块：js/config/themes.js（与本文件的色值保持一一对应的 JS 镜像）。
+ *
+ * 使用方式：
+ *   <body class="theme-shelf-light">            书架容器
+ *   <div data-reader-theme="ivory">             阅读器容器
+ */
+
+/* ==========================================================================
+   一、书架端 Token（极简黑白双色）
+   ========================================================================== */
+
+/** 书架 · 浅色 */
+.theme-shelf-light {
+  --shelf-bg-body: #f4f5f7;
+  /* 页面底色 */
+  --shelf-bg-card: #ffffff;
+  /* 书籍卡片 / 面板底色 */
+  --shelf-bg-elevated: #f8fafc;
+  /* 控件、操作槽等悬浮层级 */
+  --shelf-text-primary: #111827;
+  /* 主文字 */
+  --shelf-text-secondary: #6b7280;
+  /* 次要文字 */
+  --shelf-border-color: #ebeef5;
+  /* 分割线 / 描边 */
+  /* 链接 / 强调色 */
+  --shelf-accent: #1b88ee;
+  --shelf-header-bg: rgba(244, 245, 247, 0.86);
+  --shelf-sync-pill-bg: rgba(17, 24, 39, 0.04);
+  --shelf-sync-pill-border: rgba(17, 24, 39, 0.08);
+  --heat-l0: #ebedf0;
+  --heat-l1: #c6e48b;
+  --heat-l2: #7bc96f;
+  --heat-l3: #239a3b;
+  --heat-l4: #196127;
+  --shelf-rim-border: #ebeef5;
+  /* 卡片微光描边 */
+  --shelf-rim-shadow: 0 4px 18px -10px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  /* 卡片漫反射 + 顶部内高光 */
+  --shelf-cover-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.35), 0 2px 8px -2px rgba(15, 23, 42, 0.12);
+  --shelf-cover-veil: transparent;
+  --shelf-cover-shadow-hover: 0 20px 36px -10px rgba(15, 23, 42, 0.40);
+  /* 书籍封面展台阴影 */
+  --shelf-acrylic-bg: rgba(255, 255, 255, 0.72);
+  /* 亚克力文件夹封套 */
+  --shelf-acrylic-border: rgba(17, 24, 39, 0.09);
+  --shelf-acrylic-inner: rgba(17, 24, 39, 0.04);
+  --shelf-acrylic-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shelf-acrylic-blur: blur(8px);
+  color-scheme: light;
+  background-color: var(--shelf-bg-body);
+}
+
+/** 书架 · 深色（曜石墨夜） */
+.theme-shelf-dark {
+  --shelf-bg-body: #0F1014;
+  /* 曜石墨夜底 */
+  --shelf-bg-card: #16181D;
+  /* 通透卡片层 */
+  --shelf-bg-elevated: #1D1F25;
+  /* 控件 / 悬浮层 */
+  --shelf-text-primary: #E6E8EC;
+  --shelf-text-secondary: #7C8390;
+  --shelf-border-color: rgba(255, 255, 255, 0.07);
+  --shelf-accent: #5AA9F0;
+  --shelf-header-bg: rgba(15, 16, 20, 0.86);
+  --shelf-sync-pill-bg: rgba(255, 255, 255, 0.06);
+  --shelf-sync-pill-border: rgba(255, 255, 255, 0.08);
+  --heat-l0: #22252a;
+  --heat-l1: #0e4429;
+  --heat-l2: #006d32;
+  --heat-l3: #26a641;
+  --heat-l4: #39d353;
+  --shelf-rim-border: rgba(255, 255, 255, 0.07);
+  --shelf-rim-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shelf-cover-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.65);
+  --shelf-cover-veil: rgba(0, 0, 0, 0.10);
+  --shelf-cover-shadow-hover: 0 20px 36px -8px rgba(0, 0, 0, 0.80);
+  --shelf-acrylic-bg: rgba(255, 255, 255, 0.04);
+  --shelf-acrylic-border: rgba(255, 255, 255, 0.08);
+  --shelf-acrylic-inner: rgba(0, 0, 0, 0.20);
+  --shelf-acrylic-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shelf-acrylic-blur: blur(8px);
+  /* 深色书架需要更实的蒙层，才能把抽屉/弹窗前的内容压到背景层 */
+  --shelf-scrim: rgba(0, 0, 0, 0.6);
+  --modal-scrim: rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+  background-color: var(--shelf-bg-body);
+}
+
+/* 原生 select 在 Windows/Chromium 展开时由系统绘制 option，
+   仅继承 color-scheme 会出现浅底浅字穿透；显式钉住背景与文字。 */
+.theme-shelf-dark select {
+  background-color: var(--shelf-bg-elevated);
+  color: var(--shelf-text-primary);
+}
+
+.theme-shelf-dark select option {
+  background-color: var(--shelf-bg-elevated) !important;
+  color: var(--shelf-text-primary) !important;
+}
+
+.theme-shelf-dark select option:checked,
+.theme-shelf-dark select option:focus,
+.theme-shelf-dark select option:hover {
+  background-color: color-mix(in srgb, var(--shelf-accent) 22%, var(--shelf-bg-elevated)) !important;
+  color: var(--shelf-text-primary) !important;
+}
+
+.theme-shelf-dark select:focus {
+  border-color: var(--shelf-accent);
+  outline: 1px solid color-mix(in srgb, var(--shelf-accent) 45%, transparent);
+}
+
+/* ==========================================================================
+   二、阅读器端 Token（4 套降沉微暖纸质主题）
+   ========================================================================== */
+
+/** 象牙柔白 */
+[data-reader-theme="ivory"] {
+  --reader-bg-body: #f2f4f7;
+  /* 阅读器外围背景（页面两侧） */
+  /* 正文纸面 */
+  --reader-bg-page: #fafafa;
+  --reader-bg-elevated: #f0f2f5;
+  --reader-text-title: #18191c;
+  /* 章节标题 */
+  --reader-text-main: #2a2e35;
+  /* 正文 */
+  --reader-text-sub: #7d8592;
+  /* 辅助信息（页码、注释等） */
+  --reader-border-line: #e8eaee;
+  /* 分割线 */
+  color-scheme: light;
+}
+
+/** 羊皮温润奶杏 */
+[data-reader-theme="sepia"] {
+  --reader-bg-body: #efe8d8;
+  --reader-bg-page: #faf6ee;
+  --reader-bg-elevated: #eee6d5;
+  --reader-text-title: #2e261b;
+  --reader-text-main: #42382c;
+  --reader-text-sub: #8a7e6c;
+  --reader-border-line: #e5dcbe;
+  color-scheme: light;
+}
+
+/** 晨露浅鼠尾草绿 */
+[data-reader-theme="sage"] {
+  --reader-bg-body: #deeadb;
+  --reader-bg-page: #ebf3eb;
+  --reader-bg-elevated: #dfece0;
+  --reader-text-title: #1a2a1d;
+  --reader-text-main: #28382b;
+  --reader-text-sub: #69806c;
+  --reader-border-line: #d3e2d3;
+  color-scheme: light;
+}
+
+/** 墨晶炭黑极黑 */
+[data-reader-theme="charcoal"] {
+  --reader-bg-body: #121316;
+  --reader-bg-page: #1c1d21;
+  --reader-bg-elevated: #25272d;
+  --reader-text-title: #e6e8eb;
+  --reader-text-main: #e2e4e9;
+  /* 漫反射暖月白，替代刺眼纯白 */
+  --reader-text-sub: #8b909a;
+  --reader-border-line: #2b2d33;
+  /* 深底需要更实的蒙层，才能把抽屉前的正文压到背景层 */
+  --reader-scrim: rgba(0, 0, 0, 0.62);
+  color-scheme: dark;
+  /* 光学光渗补偿：深底文字发虚时开启抗锯齿平滑并微降正文字重档位 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  --reader-body-font-weight: 350;
+}
+
+/**
+ * 阅读器交互态派生 Token。
+ * 不写死白色或灰色：背景与阴影都由当前纸色主题的正文色实时混合，
+ * 因此象牙、奶杏、晨露绿和炭黑四套主题会自动获得同一套交互层级。
+ */
+[data-reader-theme] {
+  --reader-hover-bg: color-mix(in srgb, var(--reader-text-main) 7%, transparent);
+  --reader-hover-shadow: 0 5px 14px color-mix(in srgb, var(--reader-text-main) 9%, transparent);
+  --reader-accent: #1b88ee;
+  --reader-accent-hover: #1570cc;
+  --reader-on-accent: #ffffff;
+  --reader-danger: #ef4444;
+  --reader-toolbar-bg: #2b2b2b;
+  --reader-toolbar-fg: #f5f5f5;
+  --reader-focus-ring: color-mix(in srgb, var(--reader-accent) 30%, transparent);
+  --reader-selection-bg: rgba(45, 120, 220, 0.20);
+}
+
+/* ==========================================================================
+   二·补、阅读器浮层度量 Token（与纸色主题无关）
+   ========================================================================== */
+:root {
+  /* C-04 阅读器工具条视口留白：划词工具条 / 词卡 / PDF 浮层共用唯一默认值，
+     JS 只读取 computed style，不在组件内写死像素。 */
+  --reader-toolbar-viewport-padding: 8px;
+}
+
+/* ==========================================================================
+   三、划线高亮 Token（高饱和明亮色矩阵，主题无关）
+   --------------------------------------------------------------------------
+   line = 下划线 / 波浪线描边色：100% 不透明高饱和明亮色，笔画锐利可辨；
+   mask = 马克笔整段背景色：色相纯度提升，但 Alpha 严格锁定 0.28 ~ 0.32
+   安全区间（本表统一取 0.30），正文轮廓始终清晰，绝不遮字失明。
+   ========================================================================== */
+:root {
+  /* 抽屉遮罩：移动端目录/笔记抽屉蒙层统一语义色，禁止在模板内硬编码 RGBA */
+  --reader-scrim: rgba(0, 0, 0, 0.45);
+
+  /* 书架遮罩：书架抽屉 / 归档 / 文件夹蒙层统一语义色，禁止在模板内硬编码 RGBA */
+  --shelf-scrim: rgba(0, 0, 0, 0.4);
+  /* 模态遮罩：设置 / 确认 / 详情等全局弹窗蒙层统一语义色，禁止在模板内硬编码 RGBA */
+  --modal-scrim: rgba(0, 0, 0, 0.5);
+
+  /* 书架标签分布条：与主题无关的固定五档语义色 */
+  --shelf-chart-1: #3b82f6;
+  --shelf-chart-2: #10b981;
+  --shelf-chart-3: #f59e0b;
+  --shelf-chart-4: #8b5cf6;
+  --shelf-chart-5: #ec4899;
+
+  /* 琥珀明黄 */
+  --hl-yellow-line: rgba(255, 179, 0, 1);
+  --hl-yellow-mask: rgba(255, 193, 7, 0.30);
+  --hl-yellow-swatch: #FFC107;
+  --hl-yellow-swatch-border: #F5A700;
+  --hl-yellow-muted: #E3CB8F;
+
+  /* 湛空亮蓝 */
+  --hl-blue-line: rgba(59, 130, 246, 1);
+  --hl-blue-mask: rgba(59, 130, 246, 0.30);
+  --hl-blue-swatch: #3B82F6;
+  --hl-blue-swatch-border: #2563EB;
+  --hl-blue-muted: #9DB4C8;
+
+  /* 樱粉亮红 */
+  --hl-pink-line: rgba(236, 72, 153, 1);
+  --hl-pink-mask: rgba(236, 72, 153, 0.30);
+  --hl-pink-swatch: #EC4899;
+  --hl-pink-swatch-border: #DB2777;
+  --hl-pink-muted: #D9A7A7;
+
+  /* 翡翠亮绿 */
+  --hl-green-line: rgba(34, 197, 94, 1);
+  --hl-green-mask: rgba(34, 197, 94, 0.30);
+  --hl-green-swatch: #22C55E;
+  --hl-green-swatch-border: #16A34A;
+  --hl-green-muted: #A8BFA0;
+
+  /* 罗兰亮紫 */
+  --hl-purple-line: rgba(168, 85, 247, 1);
+  --hl-purple-mask: rgba(168, 85, 247, 0.30);
+  --hl-purple-swatch: #A855F7;
+  --hl-purple-swatch-border: #9333EA;
+  --hl-purple-muted: #B7A6C9;
+}
+
+/* ==========================================================================
+   四、选区（::selection）三层精准覆盖（消除白底白字盲区）
+   --------------------------------------------------------------------------
+   历史根因：index.html 的 body 曾挂 Tailwind selection:bg-indigo-100 工具类
+   （近白底 #e0e7ff），书架深色时 body 类名 .theme-shelf-dark 让「白字选区」
+   与近白选区底一起渗入整棵 DOM；该工具类已从 body 移除，阅读器壳层再用
+   更高优先级的域内规则精准反杀：
+     1) 深色书架 UI 域：高亮蓝 0.24 + 白字；
+     2) 炭黑阅读器域（含伴读消息气泡、查词抽屉）：高亮蓝 0.24 + 白字；
+     3) 浅色阅读器域（象牙/奶杏/晨露）：薰衣草 0.35 + 继承深色正文。
+   ========================================================================== */
+.theme-shelf-dark ::selection {
+  background: rgba(30, 90, 180, 0.24);
+  color: #ffffff;
+}
+
+/* 阅读器域规则统一加 body 前缀（特异性 0,1,2 > 书架域 0,1,1）：
+   实测部分内核对 ::selection 的同特异性后序覆盖不可靠，特异性严格占优才确定反杀 */
+body [data-reader-theme="charcoal"] ::selection {
+  background: rgba(30, 90, 180, 0.24);
+  color: #ffffff;
+}
+
+body [data-reader-theme="ivory"] ::selection,
+body [data-reader-theme="sepia"] ::selection,
+body [data-reader-theme="sage"] ::selection {
+  background: rgba(120, 140, 200, 0.35);
+  /* 显式 Token 钉色而非 inherit：深色书架域的 ::selection 白字会沿伪元素继承链
+     渗入 inherit，必须直接绑定各纸色主题的正文色 */
+  color: var(--reader-text-main);
+}
+
+/* 伴读抽屉根容器显式穿透（最高特异性兜底，仅炭黑域）：AI 回复气泡、思维链
+   details、引文引用块等全部消息流节点均在覆盖范围内，杜绝任何中间层规则反超。
+   注意不得按 .theme-shelf-dark 放宽——深书架 + 浅色阅读器组合下伴读气泡是浅底，
+   必须回落到浅色阅读器规则（薰衣草底 + 继承深字） */
+body [data-reader-theme="charcoal"] .wr-companion-pane ::selection {
+  background: rgba(30, 90, 180, 0.24);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   五、深色伴读面板光学降重
+   --------------------------------------------------------------------------
+   炭黑主题下，把正文区的光学补偿（抗锯齿平滑 + 字重微降半档 350）同步扩展
+   到右侧伴读/查词面板（.wr-companion-pane）全域；面板内 <strong>/<b> 强制
+   保持 700 高对比加粗，防止深底加粗文字光晕扩散，普通对话与解释文字统一
+   回落为细腻降重文字。
+   ========================================================================== */
+[data-reader-theme="charcoal"] .wr-companion-pane {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-weight: var(--reader-body-font-weight, 350);
+}
+
+[data-reader-theme="charcoal"] .wr-companion-pane :is(strong, b) {
+  font-weight: 700;
+}
+/* ==========================================================================
+   D-07 无障碍：系统级「减弱动效」偏好下压制全局过渡与动画耗时，
+   仅保留最终态，避免前庭功能敏感用户出现晕动不适。
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

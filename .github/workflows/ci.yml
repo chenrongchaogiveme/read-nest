@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path js -Recurse -Filter *.js -File | Where-Object { $_.FullName -notmatch '[\\/]js[\\/]testing[\\/]' }
+          if ($files.Count -eq 0) { throw 'No JavaScript files found' }
+          foreach ($file in $files) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $($file.FullName)" }
+          }
+
+      - name: Check README local links
+        shell: pwsh
+        run: |
+          $readme = Get-Content -LiteralPath README.md -Raw -Encoding UTF8
+          $links = [regex]::Matches($readme, '\]\(\./([^)#]+)') | ForEach-Object { $_.Groups[1].Value }
+          foreach ($link in $links) {
+            if (-not (Test-Path -LiteralPath $link)) { throw "Missing README link: $link" }
+          }

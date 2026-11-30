@@ -1,0 +1,294 @@
+/**
+ * @module services/backup-status-controller
+ * @description 本地工作区自动备份纯状态控制器：只聚合 persistence-coordinator
+ * 自动派发的镜像写入结果，不触发写入、不绕过 fs-adapter、不接触 Git 协议。
+ *
+ * 职责边界：
+ *   - 状态仅允许 unbound / idle / writing / ok / error；
+ *   - 只有真实写入成功才进入 ok，并记录浏览器本地成功时间；
+ *   - 每次派发递增序号，全部完成后按最新派发序号收敛，旧任务后完成不得覆盖新结果；
+ *   - 视图模型只暴露安全文案，不包含 Token、凭据、目录名、句柄或底层错误原文。
+ */
+
+/** 本地自动备份允许的状态集合。 */
+export const BACKUP_STATES = Object.freeze({
+    UNBOUND: 'unbound',
+    IDLE: 'idle',
+    WRITING: 'writing',
+    OK: 'ok',
+    ERROR: 'error',
+});
+
+const LABELS = Object.freeze({
+    [BACKUP_STATES.UNBOUND]: '本地未绑定',
+    [BACKUP_STATES.IDLE]: '本地待命',
+    [BACKUP_STATES.WRITING]: '本地写入中',
+    [BACKUP_STATES.OK]: '本地已落盘',
+    [BACKUP_STATES.ERROR]: '本地备份失败',
+});
+
+const TONES = Object.freeze({
+    [BACKUP_STATES.UNBOUND]: 'neutral',
+    [BACKUP_STATES.IDLE]: 'idle',
+    [BACKUP_STATES.WRITING]: 'syncing',
+    [BACKUP_STATES.OK]: 'ready',
+    [BACKUP_STATES.ERROR]: 'error',
+});
+
+const TITLES = Object.freeze({
+    [BACKUP_STATES.UNBOUND]: '本地工作区未绑定，点击打开设置',
+    [BACKUP_STATES.IDLE]: '已绑定本地工作区，等待自动备份写入',
+    [BACKUP_STATES.WRITING]: '正在写入本地工作区自动备份',
+    [BACKUP_STATES.ERROR]: '最近一次本地自动备份失败，点击打开设置检查本地工作区',
+});
+
+const defaultRef = value => ({ value });
+
+function pad2(value) {
+    return String(value).padStart(2, '0');
+}
+
+/**
+ * 浏览器本地时间格式化：`YYYY/MM/DD HH:mm:ss`。
+ *
+ * @param {number} timestamp 毫秒时间戳。
+ * @returns {string} 合法时间返回本地格式，非法值返回空字符串。
+ */
+export function formatBackupTime(timestamp) {
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`
+        + ` ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+/**
+ * 创建本地自动备份状态控制器。
+ *
+ * @param {Object} [options]
+ * @param {Object} [options.adapter] 本地工作区适配器，只需 `getStoredHandle()` 与 `lastMirrorFailure`。
+ * @param {Object} [options.state] Vue 响应式状态，用于监听 `state.settings.vaultBound`。
+ * @param {Function} [options.ref] Vue `ref` 工厂；缺省返回普通 `{ value }` 对象。
+ * @param {Function} [options.watch] Vue `watch`；缺省不注册绑定监听。
+ * @param {Function} [options.nextTick] Vue `nextTick`；用于打开设置后定位卡片。
+ * @param {Object} [options.documentRef] 文档对象；缺省取 `globalThis.document`。
+ * @param {Function} [options.now] 时间源；测试可注入。
+ * @returns {Object} `{ viewModel, track, refreshBinding, focusLocalWorkspaceCard, ready, stop }`
+ */
+export function createBackupStatusController(options = {}) {
+    const adapter = options.adapter || null;
+    const state = options.state || null;
+    const createRef = typeof options.ref === 'function' ? options.ref : defaultRef;
+    const createWatch = typeof options.watch === 'function' ? options.watch : null;
+    const nextTick = typeof options.nextTick === 'function'
+        ? options.nextTick
+        : fn => Promise.resolve().then(fn);
+    const documentRef = options.documentRef || null;
+    const now = typeof options.now === 'function' ? options.now : () => Date.now();
+
+    const status = createRef(BACKUP_STATES.UNBOUND);
+    const bound = createRef(false);
+    const lastSuccessAt = createRef(0);
+    const viewModel = createRef(buildViewModel(BACKUP_STATES.UNBOUND, 0));
+
+    let sequence = 0;
+    let resolutionToken = 0;
+    const pending = new Set();
+    const outcomes = new Map();
+
+    /**
+     * 构造安全视图模型；标题只在 ok 状态携带本地成功时间。
+     *
+     * @param {string} stateValue 当前状态。
+     * @param {number} timestamp 最近成功时间。
+     * @returns {Object} 供双端共用的只读快照。
+     */
+    function buildViewModel(stateValue, timestamp) {
+        const time = stateValue === BACKUP_STATES.OK ? formatBackupTime(timestamp) : '';
+        const title = stateValue === BACKUP_STATES.OK && time
+            ? `最近写入本地成功：${time}`
+            : TITLES[stateValue] || TITLES[BACKUP_STATES.UNBOUND];
+        return {
+            state: stateValue,
+            label: LABELS[stateValue] || LABELS[BACKUP_STATES.UNBOUND],
+            title,
+            tone: TONES[stateValue] || TONES[BACKUP_STATES.UNBOUND],
+            busy: stateValue === BACKUP_STATES.WRITING,
+            updatedAt: stateValue === BACKUP_STATES.OK ? timestamp : 0,
+        };
+    }
+
+    /** 把当前状态与最近成功时间同步进视图模型。 */
+    function refreshViewModel() {
+        viewModel.value = buildViewModel(status.value, lastSuccessAt.value);
+    }
+
+    /**
+     * 切换状态；同一状态重复设置只刷新视图模型。
+     *
+     * @param {string} nextState BACKUP_STATES 中的合法状态。
+     */
+    function setStatus(nextState) {
+        status.value = nextState;
+        refreshViewModel();
+    }
+
+    /** 读取绑定句柄；任何异常按未绑定降级，不向调用方抛出。 */
+    async function readHandle() {
+        try {
+            if (typeof adapter?.getStoredHandle !== 'function') return null;
+            const handle = await adapter.getStoredHandle();
+            return handle || null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * 重新读取目录绑定态。
+     *
+     * @returns {Promise<void>}
+     */
+    async function refreshBinding() {
+        const wasBound = bound.value;
+        const hasHandle = Boolean(await readHandle());
+        bound.value = hasHandle;
+        if (pending.size > 0 || status.value === BACKUP_STATES.WRITING) return;
+        if (!hasHandle) {
+            setStatus(BACKUP_STATES.UNBOUND);
+            return;
+        }
+        if (!wasBound || status.value === BACKUP_STATES.UNBOUND) setStatus(BACKUP_STATES.IDLE);
+    }
+
+    /**
+     * 归一化真实写入结果：显式 false / null 为失败，其余（含 undefined）为成功。
+     *
+     * @param {*} value 适配器返回值。
+     * @returns {{ ok: boolean, rejected: boolean, mirrorFailure: boolean }}
+     */
+    function normalize(value) {
+        if (value === false || value === null) {
+            let mirrorFailure = false;
+            try {
+                mirrorFailure = Boolean(adapter?.lastMirrorFailure);
+            } catch {
+                mirrorFailure = false;
+            }
+            return { ok: false, rejected: false, mirrorFailure };
+        }
+        return { ok: true, rejected: false, mirrorFailure: false };
+    }
+
+    /**
+     * 登记一次自动镜像派发；同步异常与 rejection 都收口为失败。
+     * 失败结果保留原始 `error` 供调用方输出控制台诊断，但不进入视图模型。
+     *
+     * @param {Function|Promise} task 返回写入 Promise 的函数或现成 Promise。
+     * @returns {Promise<Object>} 该次派发的最终归一化结果（永不 reject）。
+     */
+    function track(task) {
+        const id = ++sequence;
+        resolutionToken += 1;
+        pending.add(id);
+        setStatus(BACKUP_STATES.WRITING);
+        const run = Promise.resolve().then(() => (typeof task === 'function' ? task() : task));
+        return run.then(
+            value => settle(id, normalize(value)),
+            error => settle(id, { ok: false, rejected: true, mirrorFailure: false, error }),
+        );
+    }
+
+    /**
+     * 结算单次派发；只有 pending 清空后才按最新派发序号收敛状态。
+     *
+     * @param {number} id 派发序号。
+     * @param {{ ok: boolean, rejected: boolean, mirrorFailure: boolean }} outcome 归一化结果。
+     * @returns {Promise<Object>} 带当前状态的结果快照。
+     */
+    async function settle(id, outcome) {
+        pending.delete(id);
+        outcomes.set(id, outcome);
+        if (outcome.ok) {
+            const stamp = Number(now());
+            if (Number.isFinite(stamp) && stamp > 0) {
+                lastSuccessAt.value = Math.max(lastSuccessAt.value, stamp);
+            }
+        }
+        if (pending.size > 0) {
+            refreshViewModel();
+            return { ...outcome, state: status.value };
+        }
+
+        const latest = outcomes.get(sequence) || outcome;
+        for (const key of [...outcomes.keys()]) {
+            if (key !== sequence) outcomes.delete(key);
+        }
+        const token = ++resolutionToken;
+
+        if (latest.ok) {
+            setStatus(BACKUP_STATES.OK);
+            return { ...latest, state: status.value };
+        }
+        if (latest.rejected || latest.mirrorFailure) {
+            setStatus(BACKUP_STATES.ERROR);
+            return { ...latest, state: status.value };
+        }
+
+        const hasHandle = Boolean(await readHandle());
+        if (token !== resolutionToken || pending.size > 0) {
+            return { ...latest, state: status.value };
+        }
+        setStatus(hasHandle ? BACKUP_STATES.ERROR : BACKUP_STATES.UNBOUND);
+        return { ...latest, state: status.value };
+    }
+
+    /**
+     * 本地胶囊唯一的定位动作：滚动到既有本地工作区卡片。
+     * 只读 DOM，不触发绑定、备份或恢复。
+     */
+    function focusLocalWorkspaceCard() {
+        const doc = documentRef || globalThis.document;
+        if (!doc?.querySelector) return;
+        const scrollToCard = () => {
+            try {
+                doc.querySelector('[data-testid="local-workspace-card"]')
+                    ?.scrollIntoView?.({ block: 'center', behavior: 'auto' });
+            } catch {
+                // 定位失败不影响设置弹窗本身。
+            }
+        };
+        const scheduleFrame = typeof globalThis.requestAnimationFrame === 'function'
+            ? fn => globalThis.requestAnimationFrame(fn)
+            : fn => Promise.resolve().then(fn);
+        try {
+            const result = nextTick(() => scheduleFrame(scrollToCard));
+            if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch {
+            scrollToCard();
+        }
+    }
+
+    let stopWatch = () => {};
+    if (createWatch) {
+        try {
+            stopWatch = createWatch(
+                () => Boolean(state?.settings?.vaultBound),
+                () => refreshBinding(),
+            ) || stopWatch;
+        } catch {
+            stopWatch = () => {};
+        }
+    }
+
+    const ready = refreshBinding();
+
+    return {
+        viewModel,
+        track,
+        refreshBinding,
+        focusLocalWorkspaceCard,
+        ready,
+        stop: () => stopWatch(),
+    };
+}
